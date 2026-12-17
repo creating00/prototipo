@@ -279,10 +279,15 @@ class ProductController extends BaseProductController
             ->whereHas('productBranches', fn ($branches) => $branches->where('branch_id', $data['branch_id']))
             ->firstOrFail();
 
+        $cost = $request->user()?->hasAnyRole([\App\Enums\RoleLabel::ADMIN->value, \App\Enums\RoleLabel::PROVINCIAL_ADMIN->value])
+            ? $product->manualOrderCost((int) $data['branch_id'], $destination->id)
+            : null;
+
         return response()->json([
             'product_id' => $product->id,
             'destination_branch_id' => $destination->id,
             'stock' => $product->getStock($destination->id),
+            'cost' => $cost ? ['amount' => $cost->amount, 'currency' => $cost->currency->value] : null,
         ])->header('Cache-Control', 'no-store');
     }
 

@@ -19,7 +19,7 @@
                     <option value="{{ $province->id }}" @selected((string) old('destination_province_id', $order?->items->first()?->destinationBranch?->province_id) === (string) $province->id)>{{ $province->name }}</option>
                 @endforeach
             </select>
-            <small class="text-muted">Búsqueda y precios de {{ $currentBranch?->name ?? auth()->user()?->branch?->name }}. La provincia filtra los destinos de los nuevos renglones.</small>
+            <small class="text-muted">Los productos se buscan en {{ $currentBranch?->name ?? auth()->user()?->branch?->name }}. Al elegir un destino se carga su costo vigente. Si el destino aún no tiene costo, se usa el de origen.</small>
         </div>
     @else
     <div id="branch-select-wrapper" class="compact-select-wrapper">

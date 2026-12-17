@@ -37,13 +37,7 @@ class ProductPriceService
             return null;
         }
 
-        $query = $branch->prices()->where('type', $type->value);
-
-        if ($currency) {
-            $query->where('currency', $currency->value);
-        }
-
-        return $query->first();
+        return $branch->priceModel($type, $currency);
     }
 
     /**

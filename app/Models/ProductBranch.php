@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\CurrencyType;
+use App\Enums\PriceType;
 use App\Enums\ProductStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -40,6 +42,32 @@ class ProductBranch extends Model
     public function prices(): HasMany
     {
         return $this->hasMany(ProductBranchPrice::class);
+    }
+
+    public function priceModel(PriceType $type, ?CurrencyType $currency = null): ?ProductBranchPrice
+    {
+        $useLatestCost = $type === PriceType::PURCHASE && $currency === null;
+
+        if ($this->relationLoaded('prices')) {
+            $prices = $this->prices->filter(fn (ProductBranchPrice $price) => $price->type === $type
+                && ($currency === null || $price->currency === $currency));
+
+            if ($useLatestCost) {
+                $prices = $prices->sortBy([['updated_at', 'desc'], ['id', 'desc']]);
+            }
+
+            return $prices->first();
+        }
+
+        $prices = $this->prices()->where('type', $type->value);
+        if ($currency !== null) {
+            $prices->where('currency', $currency->value);
+        }
+        if ($useLatestCost) {
+            $prices->latest('updated_at')->orderByDesc('id');
+        }
+
+        return $prices->first();
     }
 
     public function getPriceByType($type, $currency)

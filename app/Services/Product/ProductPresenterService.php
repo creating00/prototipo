@@ -26,7 +26,11 @@ class ProductPresenterService
                 $salePriceHtml = $this->formatConsolidatedPrice($product->productBranches, \App\Enums\PriceType::SALE, 'fw-bold text-success');
 
                 $allPrices = $product->productBranches->flatMap(fn($pb) => $pb->prices);
-                $purchaseModel = $allPrices->where('type', \App\Enums\PriceType::PURCHASE)->sortByDesc('amount')->first();
+                $purchaseModel = $product->productBranches
+                    ->map(fn ($branch) => $branch->priceModel(\App\Enums\PriceType::PURCHASE))
+                    ->filter()
+                    ->sortByDesc('amount')
+                    ->first();
                 $saleModel = $allPrices->where('type', \App\Enums\PriceType::SALE)->sortByDesc('amount')->first();
 
                 $firstBranch = $product->productBranches->first();
@@ -187,7 +191,7 @@ class ProductPresenterService
 
         foreach ($productBranches as $pb) {
             $branchName = $pb->branch->name ?? 'Sucursal';
-            $priceModel = $pb->prices->firstWhere('type', $type);
+            $priceModel = $pb->priceModel($type);
             if ($priceModel) {
                 $symbol = $priceModel->currency->symbol();
                 $formatted = $symbol . ' ' . number_format($priceModel->amount, 2, ',', '.');

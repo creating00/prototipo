@@ -1,4 +1,5 @@
 import { Toast } from "@/config/notifications";
+import { setRowCurrency } from "./order-row";
 
 const destinations = {
     branches: [],
@@ -8,18 +9,24 @@ const destinations = {
         return this.enabled && document.querySelector('input[name="source"]')?.value === "3";
     },
 
-    async refreshDestinationStock(row) {
+    async refreshDestinationStock(row, refreshCost = false) {
         if (!this.isManual) return;
         this.stockRequests.get(row)?.abort();
         const input = row.querySelector(".item-stock");
+        const price = row.querySelector(".unit-price");
+        const currency = row.querySelector('input[name*="[currency]"]');
+        const previousPrice = price?.value;
+        const previousCurrency = currency?.value;
         const destinationId = row.querySelector(".item-destination")?.value;
         if (!input) return;
+        delete row.dataset.destinationCostStatus;
         input.value = "—";
         input.title = "Seleccione una sucursal de destino";
         if (!destinationId) return;
 
         const controller = new AbortController();
         this.stockRequests.set(row, controller);
+        if (refreshCost) row.dataset.destinationCostStatus = "loading";
         input.value = "...";
         input.title = "Consultando stock del destino";
         const url = new URL("/api/inventory/manual-destination-stock", window.location.origin);
@@ -38,10 +45,17 @@ const destinations = {
             if (controller.signal.aborted || this.stockRequests.get(row) !== controller) return;
             input.value = data.stock;
             input.title = "Stock actual de la sucursal de destino";
+            if (refreshCost && data.cost && price && price.value === previousPrice && currency?.value === previousCurrency) {
+                price.value = Number(data.cost.amount).toFixed(2);
+                setRowCurrency(row, data.cost.currency);
+                price.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            delete row.dataset.destinationCostStatus;
         } catch (error) {
             if (controller.signal.aborted || this.stockRequests.get(row) !== controller) return;
             input.value = "—";
             input.title = "Stock no disponible";
+            if (refreshCost) row.dataset.destinationCostStatus = "failed";
             Toast.fire({ icon: "warning", title: "Stock no disponible", text: "No se pudo consultar el destino. Vuelva a seleccionar la sucursal para reintentar." });
         }
     },
@@ -59,6 +73,13 @@ const destinations = {
         this.branches = JSON.parse(document.getElementById("transfer-destinations-data")?.value || "[]");
         document.getElementById("orderForm")?.addEventListener("submit", (event) => {
             const rows = [...document.querySelectorAll("#order-items-table tbody tr")];
+            if (rows.some((row) => row.dataset.destinationCostStatus)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const failed = rows.some((row) => row.dataset.destinationCostStatus === "failed");
+                Toast.fire({ icon: "warning", title: failed ? "Vuelva a seleccionar el destino para cargar el costo" : "Espere a que se cargue el costo del destino" });
+                return;
+            }
             let invalid = rows.length === 0;
             for (const row of rows) {
                 const quantity = Number(row.querySelector(".quantity")?.value);
@@ -104,7 +125,7 @@ const destinations = {
                 return;
             }
             row.dataset.destinationId = select.value;
-            this.refreshDestinationStock(row);
+            this.refreshDestinationStock(row, true);
         });
     },
 };

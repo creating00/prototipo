@@ -42,41 +42,33 @@ export function updateSubtotal(row) {
     }
 }
 
+export function setRowCurrency(row, currency) {
+    const value = String(currency);
+    const toggle = row.querySelector(".btn-toggle-currency");
+    const input = row.querySelector('input[name*="[currency]"]');
+    if (!toggle || !input) return;
+
+    input.value = value;
+    toggle.dataset.currency = value;
+    const isUsd = value === "2";
+    row.querySelectorAll(".currency-symbol").forEach((symbol) => {
+        symbol.textContent = isUsd ? "U$D" : "$";
+    });
+    row.querySelectorAll(".currency-badge").forEach((badge) => {
+        badge.classList.toggle("bg-primary", isUsd);
+        badge.classList.toggle("bg-success", !isUsd);
+    });
+}
+
 export function bindCurrencyToggle(row, updateCallbacks) {
-    const toggleBtn = row.querySelector(".btn-toggle-currency");
-    const currencyInput = row.querySelector('input[name*="[currency]"]');
-    if (!toggleBtn || !currencyInput) return;
+    const toggle = row.querySelector(".btn-toggle-currency");
+    const input = row.querySelector('input[name*="[currency]"]');
+    if (!toggle || !input) return;
 
-    toggleBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        const currentCurrency = String(currencyInput.value || "1");
-        const newCurrency = currentCurrency === "1" ? "2" : "1";
-
-        currencyInput.value = newCurrency;
-        toggleBtn.dataset.currency = newCurrency;
-
-        const isUsd = newCurrency === "2";
-        const symbolText = isUsd ? "U$D" : "$";
-
-        // Actualizar textos de símbolo ($ / U$D) en la fila
-        const symbols = row.querySelectorAll(".currency-symbol");
-        symbols.forEach((el) => {
-            el.textContent = symbolText;
-        });
-
-        // Actualizar clases visuales de color (bg-success vs bg-primary)
-        const badges = row.querySelectorAll(".currency-badge");
-        badges.forEach((el) => {
-            if (isUsd) {
-                el.classList.remove("bg-success");
-                el.classList.add("bg-primary");
-            } else {
-                el.classList.remove("bg-primary");
-                el.classList.add("bg-success");
-            }
-        });
-
-        if (updateCallbacks?.updateTotal) updateCallbacks.updateTotal();
+    toggle.addEventListener("click", (event) => {
+        event.preventDefault();
+        setRowCurrency(row, input.value === "2" ? "1" : "2");
+        updateCallbacks?.updateTotal?.();
     });
 }
 

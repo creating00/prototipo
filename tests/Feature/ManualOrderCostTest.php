@@ -12,6 +12,8 @@ use App\Models\ProductBranch;
 use App\Models\Province;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\Product\ProductPresenterService;
+use App\ViewModels\ProductFormData;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -126,4 +128,48 @@ test('provincial admins retain permission to enter a custom manual order cost', 
     $order = app(OrderService::class)->createOrder($payload);
     expect((float) $order->items->first()->unit_price)->toBe(50.0)
         ->and($order->items->first()->currency)->toBe(CurrencyType::USD);
+});
+
+test('the latest manual order cost is shown in the receiving branch after switching currency', function () {
+    $this->user->syncRoles(RoleLabel::PROVINCIAL_ADMIN->value);
+    $destinationProduct = ProductBranch::create([
+        'product_id' => $this->product->id, 'branch_id' => $this->destination->id,
+        'stock' => 1, 'status' => 1,
+    ]);
+    $destinationProduct->prices()->create([
+        'type' => PriceType::PURCHASE->value, 'currency' => CurrencyType::ARS->value, 'amount' => 17000,
+    ]);
+
+    $payload = $this->payload;
+    $payload['is_multi_destination'] = true;
+    $payload['target_branch_id'] = $this->destination->id;
+    $payload['items'][0]['destination_branch_id'] = $this->destination->id;
+    $payload['items'][0]['destination_province_id'] = $this->destination->province_id;
+    $payload['items'][0]['unit_price'] = 15;
+    $payload['items'][0]['currency'] = CurrencyType::USD->value;
+
+    $service = app(OrderService::class);
+    $service->sendToStock($service->createOrder($payload)->id);
+
+    $this->getJson('/api/inventory/manual-destination-stock?'.http_build_query([
+        'branch_id' => $this->branch->id,
+        'product_id' => $this->product->id,
+        'destination_branch_id' => $this->destination->id,
+        'destination_province_id' => $this->destination->province_id,
+    ]))->assertOk()
+        ->assertJsonPath('stock', 3)
+        ->assertJsonPath('cost.amount', 15)
+        ->assertJsonPath('cost.currency', CurrencyType::USD->value);
+
+    $product = $this->product->fresh(['productBranches.prices']);
+    $destinationProduct = $destinationProduct->fresh('prices');
+    $form = new ProductFormData($product, $destinationProduct, [], [], collect(), collect(), collect(), $this->destination->id);
+    $listing = app(ProductPresenterService::class)->formatForDataTable(collect([$product]), $this->destination->id);
+
+    expect($destinationProduct->stock)->toBe(3)
+        ->and($product->purchasePrice($this->destination->id, CurrencyType::ARS))->toBe(17000.0)
+        ->and($product->purchasePrice($this->destination->id))->toBe(15.0)
+        ->and($form->price(PriceType::PURCHASE->value))->toEqual(15)
+        ->and($form->currency(PriceType::PURCHASE->value))->toBe(CurrencyType::USD->value)
+        ->and($listing[0]['purchase_price'])->toContain('U$D 15,00');
 });

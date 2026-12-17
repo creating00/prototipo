@@ -117,7 +117,7 @@ class ProductStockService
         }
 
         // 2. Actualizamos o creamos el precio de tipo PURCHASE para esa moneda.
-        $productBranch->prices()->updateOrCreate(
+        $price = $productBranch->prices()->updateOrCreate(
             [
                 'type' => \App\Enums\PriceType::PURCHASE,
                 'currency' => $currency,
@@ -126,5 +126,9 @@ class ProductStockService
                 'amount' => $amount,
             ]
         );
+
+        if (! $price->wasRecentlyCreated && ! $price->wasChanged()) {
+            $price->touch();
+        }
     }
 }
