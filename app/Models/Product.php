@@ -154,35 +154,17 @@ class Product extends Model
 
     public function priceModel(?int $branchId, PriceType $type, ?CurrencyType $currency = null): ?ProductBranchPrice
     {
-        $branchModel = $this->branchContext($branchId);
-        if (!$branchModel) return null;
-
-        // Optimization: Use already loaded relationship if available
-        if ($branchModel->relationLoaded('prices')) {
-            return $branchModel->prices
-                ->filter(function ($price) use ($type, $currency) {
-                    $match = $price->type === $type;
-                    if ($currency) {
-                        $match = $match && $price->currency === $currency;
-                    }
-                    return $match;
-                })
-                ->first();
-        }
-
-        $query = $branchModel->prices()->where('type', $type->value);
-
-        // Si pasamos moneda, filtramos. Si no, traerá el primero que encuentre (sea ARS o USD)
-        if ($currency) {
-            $query->where('currency', $currency->value);
-        }
-
-        return $query->first();
+        return $this->branchContext($branchId)?->priceModel($type, $currency);
     }
 
     public function purchasePriceModel(?int $branchId = null, ?CurrencyType $currency = null): ?ProductBranchPrice
     {
         return $this->priceModel($branchId, PriceType::PURCHASE, $currency);
+    }
+
+    public function manualOrderCost(int $originId, int $destinationId): ?ProductBranchPrice
+    {
+        return $this->purchasePriceModel($destinationId) ?? $this->purchasePriceModel($originId);
     }
 
     public function salePriceModel(?int $branchId = null, ?CurrencyType $currency = null): ?ProductBranchPrice

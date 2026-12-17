@@ -24,9 +24,7 @@ class ProductFormData
 
     public function price(int $type, string $key = 'amount'): string|int|null
     {
-        $price = $this->productBranch
-            ->prices
-            ->firstWhere('type', $type);
+        $price = $this->productBranch->priceModel(PriceType::from($type));
 
         if (! $price) {
             return null;

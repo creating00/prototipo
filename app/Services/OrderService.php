@@ -878,7 +878,9 @@ class OrderService
             }
 
             $product = \App\Models\Product::findOrFail($productId);
-            if ($isManual || $customerType === 'App\Models\Branch') {
+            if ($isManual && ! empty($item['destination_branch_id'])) {
+                $priceModel = $product->manualOrderCost($branchId, (int) $item['destination_branch_id']);
+            } elseif ($isManual || $customerType === 'App\Models\Branch') {
                 $priceModel = $product->purchasePriceModel($branchId)
                     ?? $product->purchasePriceModel(null);
             } else {
